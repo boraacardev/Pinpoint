@@ -11,14 +11,15 @@
 <meta property="og:site_name" content="Pinpoint">
 <meta property="og:title" content="Pinpoint map quiz">
 <meta property="og:description" content="Learn the world map one place at a time. Free, no ads, no sign-in.">
-<meta property="og:image" content="https://boraacardev.github.io/pinpoint/preview.png">
+<meta property="og:image" content="https://boraacardev.github.io/Pinpoint/preview.png">
+<meta property="og:url" content="https://boraacardev.github.io/Pinpoint/">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Pinpoint map quiz: learn the map, one place at a time">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Pinpoint map quiz">
 <meta name="twitter:description" content="Learn the world map one place at a time. Free, no ads, no sign-in.">
-<meta name="twitter:image" content="https://boraacardev.github.io/pinpoint/preview.png">
+<meta name="twitter:image" content="https://boraacardev.github.io/Pinpoint/preview.png">
 <link rel="artifact-thumbnail" href="preview.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7z' fill='%23ff5a36'/%3E%3Ccircle cx='12' cy='9' r='2.6' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -192,7 +193,7 @@ header select{background:#1c5479;border:0;border-radius:10px;padding:0 12px;heig
     <div><span id="l3">Time</span><strong id="time">0:00</strong></div>
   </div>
   <button class="btn ghost" id="restart">Restart</button>
-  <div id="ltools"><button class="btn ghost" id="rv">Review</button><button class="btn ghost" id="rs">Reset</button></div>
+  <div id="ltools"><button class="btn ghost" id="lst">Settings</button><button class="btn ghost" id="rv">Review</button><button class="btn ghost" id="rs">Reset</button></div>
   <form id="typebox"><input id="ans" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Type the name, then Enter" aria-label="Your answer"><button class="btn" type="submit">Check</button><button class="btn ghost" type="button" id="skip">Skip</button></form>
   <div id="choices"></div>
 </div>
@@ -207,7 +208,8 @@ main{position:relative;overflow:hidden;--glow:light-dark(#c3e4f3,#123a51);backgr
 #map .p{cursor:pointer}
 #map .p:hover{fill:light-dark(#ffe6a3,#6c8597)}
 #map circle{fill:var(--land);fill-opacity:.85;stroke:var(--edge);stroke-width:1px;vector-effect:non-scaling-stroke;cursor:pointer}
-#map circle.hide{display:none}
+#map circle.hide,#map line.hide{display:none}
+#map line.lead{stroke:var(--ink);stroke-opacity:.6;stroke-width:1.3px;vector-effect:non-scaling-stroke;pointer-events:none}
 #map .r1,#map .r1:hover{fill:var(--t1)}
 #map .r2,#map .r2:hover{fill:var(--t2)}
 #map .r3,#map .r3:hover{fill:var(--t3)}
@@ -237,6 +239,18 @@ main{position:relative;overflow:hidden;--glow:light-dark(#c3e4f3,#123a51);backgr
 .row{display:grid;grid-template-columns:110px minmax(0,1fr) 34px;align-items:center;gap:8px;font-size:15px;font-weight:700}
 .row .tr{height:12px;background:var(--line);border-radius:6px;overflow:hidden}.row .tr i{display:block;height:100%}
 .terms{display:grid;margin:0 0 16px;font-size:15px}.terms div{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--line)}.terms span{color:var(--soft);font-weight:700;text-align:end}
+.sets{display:grid;margin:4px 0 6px}
+.sw,.sz{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer;position:relative}
+.sz{grid-template-columns:minmax(0,1fr) auto;cursor:default}
+.sw input{position:absolute;opacity:0;width:1px;height:1px}
+.tg{width:46px;height:28px;border-radius:999px;background:var(--line);position:relative;transition:background .15s}
+.tg::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0f3d5e40;transition:transform .15s}
+.sw input:checked+.tg{background:var(--t1)}
+.sw input:checked+.tg::after{transform:translateX(18px)}
+.sw input:focus-visible+.tg{outline:3px solid var(--acc);outline-offset:2px}
+.tx{display:grid;line-height:1.3}.tx b{font-size:15px;font-weight:800}.tx small{font-size:13px;color:var(--soft);font-weight:600}
+.sz select{height:44px;border-radius:10px;border:2px solid var(--line);background:var(--panel);padding:0 10px;font-weight:800;font-size:17px}
+.lerr{min-height:20px;margin:8px 0;color:var(--bad);font-weight:800;font-size:13px}
 .missed{font-size:15px;margin:0 0 16px;color:var(--ink)}
 .acts{display:flex;flex-wrap:wrap;gap:8px}
 .acts .btn{flex:1 1 auto}
@@ -576,7 +590,7 @@ const $=s=>document.getElementById(s);
 const svg=$('map'),G=$('g'),tip=$('tip'),main=$('main');
 const sets={};let cur=null;          // cur = {kind, feats, ix, list}
 let region='eu',mode='pin',tiny=true;
-let els=new Map(),dims=new Map(),boxes=new Map(),circles=[];
+let els=new Map(),dims=new Map(),boxes=new Map(),bubs=[];
 let play=[],pool=[],queue=[],target=null,tries=0,res={},right=0,wrong=0,t0=0,tick=null,busy=false,playing=false;
 try{const s=JSON.parse(localStorage.getItem('pp:last')||'{}');if(REG[s.r])region=s.r;if(['learn','pin','type','cap','study'].includes(s.m))mode=s.m;if(typeof s.t==='boolean')tiny=s.t}catch(e){}
 $('region').value=region;$('tiny').checked=tiny;
@@ -586,7 +600,13 @@ const save=()=>{try{localStorage.setItem('pp:last',JSON.stringify({r:region,m:mo
 let vw=0,vh=0,z={k:1,x:0,y:0},fitK=1;
 function size(){vw=main.clientWidth;vh=main.clientHeight;svg.setAttribute('viewBox',`0 0 ${vw} ${vh}`)}
 function apply(){G.setAttribute('transform',`translate(${z.x},${z.y}) scale(${z.k})`);
-  for(const c of circles){const dm=dims.get(c.dataset.id)*z.k;c.setAttribute('r',(7/z.k).toFixed(3));c.classList.toggle('hide',dm>22)}}
+  for(const b of bubs){const sk=b.s*z.k,hide=sk>22;b.c.classList.toggle('hide',hide);b.l.classList.toggle('hide',hide||b.dx===undefined);if(hide)continue;
+    const r=8/z.k;b.c.setAttribute('r',r.toFixed(3));
+    if(b.dx===undefined){b.c.setAttribute('cx',b.ax);b.c.setAttribute('cy',b.ay);continue}
+    // offshore: the circle sits a fixed distance out to sea, joined to the country by a line
+    const L=(30+sk/2)/z.k,cx=b.ax+b.dx*L,cy=b.ay+b.dy*L;
+    b.c.setAttribute('cx',cx.toFixed(3));b.c.setAttribute('cy',cy.toFixed(3));
+    b.l.setAttribute('x1',b.ax);b.l.setAttribute('y1',b.ay);b.l.setAttribute('x2',(cx-b.dx*r).toFixed(3));b.l.setAttribute('y2',(cy-b.dy*r).toFixed(3))}}
 function fit(){
   if(!cur)return;size();let b;
   if(cur.kind==='us'||region==='world'){b=[1e9,1e9,-1e9,-1e9];for(const f of cur.feats){const m=cur.kind==='us'?f.bb:f.main;if(cur.kind==='world'&&!f.id)continue;b=[Math.min(b[0],m[0]),Math.min(b[1],m[1]),Math.max(b[2],m[2]),Math.max(b[3],m[3])]}
@@ -622,7 +642,7 @@ function hover(e){
   if(!id||!play.includes(id)){tip.style.display='none';return}
   const c=cur.ix.byId.get(id),[x,y]=pt(e);
   if(mode==='study')showTip(x,y,esc(c.name)+(c.cap?`<small>Capital: ${esc(c.cap)}</small>`:''));
-  else if(mode==='learn'){if(L&&!L.review&&lvl(id)>=3&&id!==target)showTip(x,y,esc(c.name));else tip.style.display='none'}
+  else if(mode==='learn'){if(L&&!L.review&&done(id)&&id!==target)showTip(x,y,esc(c.name));else tip.style.display='none'}
   else if(res[id])showTip(x,y,esc(c.name)+(mode==='cap'&&c.cap?`<small>${esc(c.cap)}</small>`:''));
   else tip.style.display='none';
 }
@@ -640,15 +660,42 @@ function draw(){
     const cls=!inReg?'off':ok?'p':'dead';
     h+=`<path class="${cls}" ${f.id&&inReg?`data-id="${f.id}"`:''} d="${f.d}" fill-rule="evenodd"/>`;
     if(ok){if(!play.includes(f.id))play.push(f.id);
-      if(dm>=(dims.get(f.id)||0))boxes.set(f.id,f.main);
-      dims.set(f.id,Math.max(dims.get(f.id)||0,dm));
-      if(dm<6&&!ch.includes(`data-id="${f.id}"`))ch+=`<circle data-id="${f.id}" cx="${((f.main[0]+f.main[2])/2).toFixed(2)}" cy="${((f.main[1]+f.main[3])/2).toFixed(2)}" r="1"/>`}
+      if(dm>=(dims.get(f.id)||0)){boxes.set(f.id,f.main);dims.set(f.id,dm)}}
   }
-  G.innerHTML=h+ch;
+  // small places get a click circle; size is judged by area so thin ones like Gambia count
+  let ln='';const small=[];
+  for(const id of play){const m=boxes.get(id),s=Math.sqrt((m[2]-m[0])*(m[3]-m[1]));dims.set(id,s);
+    if(s<7){small.push(id);const ax=((m[0]+m[2])/2).toFixed(2),ay=((m[1]+m[3])/2).toFixed(2);
+      ln+=`<line class="lead hide" data-for="${id}"/>`;ch+=`<circle data-id="${id}" cx="${ax}" cy="${ay}" r="1"/>`}}
+  G.innerHTML=h+ln+ch;
   G.querySelectorAll('[data-id]').forEach(e=>{const id=e.dataset.id;if(!els.has(id))els.set(id,[]);els.get(id).push(e)});
-  circles=[...G.querySelectorAll('circle')];
-  // dims for circles: largest main box of that id
-  fit();
+  bubs=small.map(id=>{const c=G.querySelector(`circle[data-id="${id}"]`);return{id,c,l:G.querySelector(`line[data-for="${id}"]`),ax:+c.getAttribute('cx'),ay:+c.getAttribute('cy'),s:dims.get(id)}});
+  fit();placeBubbles();apply();
+}
+// Coastal small places: find the direction with the most open water and park the circle there.
+// Islands (water all round) and landlocked places keep the circle on top.
+function placeBubbles(){
+  if(!bubs.length)return;
+  const paths=[...G.querySelectorAll('path')],land=paths.map((el,i)=>({el,bb:cur.feats[i].bb,id:cur.feats[i].id}));
+  let P;try{P=svg.createSVGPoint();paths[0].isPointInFill(P)}catch(e){return}
+  const water=(x,y,skip)=>{P.x=x;P.y=y;for(const o of land){if(o.id===skip)continue;const b=o.bb;if(x<b[0]||x>b[2]||y<b[1]||y>b[3])continue;if(o.el.isPointInFill(P))return false}return true};
+  const k=fitK,placed=[];
+  for(const b of [...bubs].sort((p,q)=>p.s-q.s)){
+    const R=b.s/2+10/k;let open=0;
+    for(let i=0;i<16;i++){const t=i/16*2*Math.PI;if(water(b.ax+Math.cos(t)*R,b.ay+Math.sin(t)*R,b.id))open++}
+    if(open===16||open<2)continue; // island or landlocked: circle stays on top
+    // score each direction: water along the whole line, open water all round the circle, no clash with other circles
+    const L=(30+b.s*k/2)/k,cr=16/k;let best=null,bs=-1e9;
+    for(let i=0;i<36;i++){const t=i/36*2*Math.PI,dx=Math.cos(t),dy=Math.sin(t),cx=b.ax+dx*L,cy=b.ay+dy*L;
+      if(!water(cx,cy,b.id))continue;
+      let sc=0;for(let f=.1;f<1.31;f+=.1)if(water(b.ax+dx*L*f,b.ay+dy*L*f,b.id))sc++;
+      let clear=0;for(let j=0;j<8;j++){const u=j/8*2*Math.PI;if(water(cx+Math.cos(u)*cr,cy+Math.sin(u)*cr,b.id))clear++}
+      if(clear<5)continue;sc+=clear*1.5;
+      for(const q of placed)if(Math.hypot(q[0]-cx,q[1]-cy)<24/k)sc-=20;
+      if(sc>bs){bs=sc;best=[dx,dy,cx,cy]}}
+    if(!best)continue;
+    b.dx=best[0];b.dy=best[1];placed.push([best[2],best[3]]);
+  }
 }
 const paint=(id,c)=>(els.get(id)||[]).forEach(e=>{e.classList.remove('r1','r2','r3','rx','tg','blink','lv');if(c)e.classList.add(...c.split(' '))});
 
@@ -705,26 +752,32 @@ svg.addEventListener('click',e=>{
   setTimeout(()=>{(els.get(id)||[]).forEach(p=>p.classList.remove('nope'));tipLock=0;tip.style.display='none'},1100);
   if(tries>=3)mark(false);
 });
-function lev(a,b){const m=a.length,n=b.length,d=Array.from({length:m+1},(_,i)=>[i]);for(let j=1;j<=n;j++)d[0][j]=j;
-  for(let i=1;i<=m;i++)for(let j=1;j<=n;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[m][n]}
+// edit distance where swapping two neighbouring letters counts as one mistake
+function lev(a,b){const m=a.length,n=b.length,d=Array.from({length:m+1},(_,i)=>{const r=new Array(n+1).fill(0);r[0]=i;return r});for(let j=1;j<=n;j++)d[0][j]=j;
+  for(let i=1;i<=m;i++)for(let j=1;j<=n;j++){d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));
+    if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])d[i][j]=Math.min(d[i][j],d[i-2][j-2]+1)}return d[m][n]}
 // lenient matching: sound-alike spelling, dropped filler words, typos scaled to length,
 // but never accepted if the answer is as close to a different place's name
 const GEN=/\b(the|of|and|republic|rep|islands|island|is)\b/g;
 const snd=s=>s.replace(/ph/g,'f').replace(/ck/g,'k').replace(/y/g,'i').replace(/(.)\1+/g,'$1');
 const prep=s=>(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/\bst\b\.?/g,'saint').replace(/&/g,' and ');
-const key=s=>snd(prep(s).replace(/[^a-z]/g,''));
-const core=s=>snd(prep(s).replace(GEN,' ').replace(/[^a-z]/g,''));
+const words=s=>s.split(/[^a-z]+/).filter(Boolean);
+// each form keeps a plain spelling (r) and a sound-alike spelling (s); they are only compared like with like
+const pair=w=>({r:w.join(''),s:w.map(snd).join('')});
+const key=s=>pair(words(prep(s)));
+const core=s=>pair(words(prep(s).replace(GEN,' ')));
 const formsCache=new Map();
-const forms=c=>{if(!formsCache.has(c.id)){const f=new Set();[c.name,...c.al].forEach(n=>{f.add(key(n));const k=core(n);if(k.length>=4)f.add(k)});formsCache.set(c.id,[...f])}return formsCache.get(c.id)};
+const forms=c=>{if(!formsCache.has(c.id)){const f=[];[c.name,...c.al].forEach(n=>{f.push(key(n));const k=core(n);if(k.r.length>=4)f.push(k)});formsCache.set(c.id,f)}return formsCache.get(c.id)};
 const allow=n=>n<=3?0:n<=5?1:n<=8?2:n<=12?3:4;
 function judge(input,c,list){
-  const v=key(input),vc=core(input);if(!v)return null;
-  const d=x=>Math.min(...forms(x).map(f=>Math.min(lev(f,v),vc.length>=4?lev(f,vc):99)));
+  const v=key(input);if(!v.r)return null;
+  const d=x=>Math.min(...forms(x).map(f=>Math.min(lev(f.r,v.r),lev(f.s,v.s))));
   const mine=d(c);
-  const ref=forms(c).reduce((a,f)=>Math.abs(f.length-v.length)<Math.abs(a.length-v.length)?f:a);
-  if(mine>allow(Math.max(ref.length,v.length)))return null;
-  for(const o of list)if(o!==c&&d(o)<=mine)return null;
-  return{exact:mine===0&&key(c.name)===v};
+  const ref=forms(c).reduce((a,f)=>Math.abs(f.r.length-v.r.length)<Math.abs(a.r.length-v.r.length)?f:a);
+  if(mine>allow(Math.max(ref.r.length,v.r.length)))return null;
+  const exact=forms(c).some(f=>f.r===v.r);
+  if(!exact)for(const o of list)if(o!==c&&d(o)<=mine)return null;
+  return{exact:exact&&key(c.name).r===v.r};
 }
 $('typebox').addEventListener('submit',e=>{
   e.preventDefault();if(mode==='learn')return learnType();
@@ -769,12 +822,18 @@ function finish(){
 // levels: 0 seen -> 1 recognized (multiple choice) -> 2 located (click map) -> 3 learned (typed name)
 let L=null;
 const lvl=id=>(L&&L.lv[id])||0;
+const LSET={meet:true,mc:true,pin:true,type:true,size:7};
+try{const s=JSON.parse(localStorage.getItem('pp:lset')||'{}');for(const k in LSET)if(typeof s[k]===typeof LSET[k])LSET[k]=s[k]}catch(e){}
+const saveL=()=>{try{localStorage.setItem('pp:lset',JSON.stringify(LSET))}catch(e){}};
+const FS=['mc','pin','type'];
+const nextStep=id=>{for(let i=lvl(id);i<3;i++)if(LSET[FS[i]])return i;return -1};
+const done=id=>nextStep(id)<0;
 const names=a=>a.map(id=>esc(cur.ix.byId.get(id).name)).join(', ');
 const capLine=c=>c.cap?`Capital: ${esc(c.cap)}`:c.t?'Territory':'';
 function noteShow(t){$('note').textContent=t;$('note').classList.add('on');clearTimeout(window.__nt);window.__nt=setTimeout(()=>$('note').classList.remove('on'),2600)}
 function lsave(){try{localStorage.setItem(L.key,JSON.stringify({lv:L.lv,seen:L.seen}))}catch(e){}}
-function lpaint(){play.forEach(id=>paint(id,lvl(id)>=3?'r1':L.seen[id]?'lv':''))}
-function lstats(){const m=play.filter(id=>lvl(id)>=3).length;$('prog').textContent=`${m}/${play.length}`;$('rv').textContent=`Review (${m})`;$('rv').disabled=!m}
+function lpaint(){play.forEach(id=>paint(id,done(id)?'r1':L.seen[id]?'lv':''))}
+function lstats(){const m=play.filter(id=>done(id)).length;$('prog').textContent=`${m}/${play.length}`;$('rv').textContent=`Review (${m})`;$('rv').disabled=!m}
 function panel(html){const p=$('choices');p.innerHTML=html;p.classList.toggle('on',!!html)}
 const typeOff=()=>$('typebox').classList.remove('on');
 function card(html){$('card').innerHTML=html;$('over').classList.add('on')}
@@ -790,27 +849,28 @@ function learnStart(){
 }
 function newRound(){
   $('over').classList.remove('on');L.review=null;$('l3').textContent='This round';
-  const un=play.filter(id=>lvl(id)<3);if(!un.length)return allDone();
+  const un=play.filter(id=>!done(id));if(!un.length)return allDone();
   const started=shuffle(un.filter(id=>L.seen[id])),fresh=shuffle(un.filter(id=>!L.seen[id]));
-  L.batch=[...started,...fresh].slice(0,7);L.round++;$('score').textContent=L.round;ask();
+  L.batch=[...started,...fresh].slice(0,LSET.size);L.round++;$('score').textContent=L.round;ask();
 }
 function ask(){
   busy=false;lpaint();lstats();tip.style.display='none';
   if(L.review)return reviewAsk();
-  const left=L.batch.filter(id=>lvl(id)<3);
+  const left=L.batch.filter(id=>!done(id));
   $('time').textContent=`${L.batch.length-left.length}/${L.batch.length}`;
   if(!left.length)return roundDone();
   let cand=left.filter(id=>id!==L.last);if(!cand.length)cand=left;
   const id=cand[Math.random()*cand.length|0];L.last=id;target=id;
-  const c=cur.ix.byId.get(id),l=lvl(id);
-  if(!L.seen[id])return intro(id,c);
-  if(l===0)return mcq(id,c);
-  if(l===1)return pinq(id,c);
+  const c=cur.ix.byId.get(id);
+  if(!L.seen[id]){if(LSET.meet)return intro(id,c);L.seen[id]=1;lsave()}
+  const s=nextStep(id);
+  if(s===0)return mcq(id,c);
+  if(s===1)return pinq(id,c);
   return typeq(id,c);
 }
 function result(ok){const id=target;
-  if(L.review){L.rv.n++;if(ok)L.rv.ok++;else{L.lv[id]=1;L.rv.miss.push(id)}}
-  else L.lv[id]=ok?lvl(id)+1:Math.max(0,lvl(id)-1);
+  if(L.review){L.rv.n++;if(ok)L.rv.ok++;else{L.lv[id]=Math.max(...FS.map((k,i)=>LSET[k]?i:0));L.rv.miss.push(id)}}
+  else{const s=L.step;if(ok)L.lv[id]=s+1;else{let j=s-1;while(j>=0&&!LSET[FS[j]])j--;L.lv[id]=j>=0?j:s}}
   lsave()}
 function intro(id,c){
   typeOff();paint(id,'tg blink');show(id);
@@ -822,6 +882,7 @@ function intro(id,c){
 function near(id,n){const b=boxes.get(id),cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2;
   return play.filter(x=>x!==id&&boxes.get(x)).map(x=>{const q=boxes.get(x);return[x,Math.hypot((q[0]+q[2])/2-cx,(q[1]+q[3])/2-cy)]}).sort((a,b)=>a[1]-b[1]).slice(0,n).map(a=>a[0])}
 function mcq(id,c){
+  L.step=0;
   typeOff();paint(id,'tg');show(id);
   $('prompt').innerHTML=`Which ${noun()} is highlighted?<small>Pick its name, or press 1 to 4</small>`;
   const pick=shuffle(near(id,5)).slice(0,2);
@@ -835,8 +896,9 @@ function mcq(id,c){
     result(ok);setTimeout(ask,ok?650:1700);
   });
 }
-function pinq(id,c){typeOff();panel('');$('prompt').innerHTML=`Click: <b>${esc(c.name)}</b><small>Find it on the map</small>`}
+function pinq(id,c){L.step=1;typeOff();panel('');$('prompt').innerHTML=`Click: <b>${esc(c.name)}</b><small>Find it on the map</small>`}
 function typeq(id,c){
+  L.step=2;
   panel('');paint(id,'tg');show(id);$('typebox').classList.add('on');$('ans').value='';$('ans').focus({preventScroll:true});
   $('prompt').innerHTML=`Type the name of the highlighted ${noun()}<small>Close spelling is fine</small>`;
 }
@@ -860,7 +922,7 @@ function learnType(skip){
 }
 function roundDone(){
   target=null;typeOff();panel('');lpaint();lstats();
-  const m=play.filter(id=>lvl(id)>=3).length,n=play.length;if(m===n)return allDone();
+  const m=play.filter(id=>done(id)).length,n=play.length;if(m===n)return allDone();
   $('prompt').innerHTML=`Round ${L.round} complete<small>${m} of ${n} learned</small>`;
   card(`<h2>Round ${L.round} done</h2><p>${esc(REG[region])} · ${m} of ${n} learned</p>
   <div class="row" style="grid-template-columns:minmax(0,1fr) 44px;margin-bottom:16px"><div class="tr"><i style="width:${m/n*100}%;background:var(--t1)"></i></div><span>${Math.round(m/n*100)}%</span></div>
@@ -876,23 +938,40 @@ function allDone(){
   on('lrv',reviewStart);on('lpin',()=>$('modes').querySelector('[data-m=pin]').click());on('lreset',resetLearn);
 }
 function reviewStart(){
-  const m=shuffle(play.filter(id=>lvl(id)>=3));if(!m.length)return;
+  const m=shuffle(play.filter(id=>done(id)));if(!m.length)return;
   $('over').classList.remove('on');L.review=m;L.rv={n:0,ok:0,miss:[],total:m.length};$('l3').textContent='Review';ask();
 }
 function reviewAsk(){
   $('time').textContent=`${L.rv.n}/${L.rv.total}`;
   const id=L.review.shift();if(!id)return reviewDone();
-  target=id;const c=cur.ix.byId.get(id);L.rs=Math.random()<.5?'pin':'type';
-  if(L.rs==='pin')pinq(id,c);else typeq(id,c);
+  target=id;const c=cur.ix.byId.get(id),on=FS.filter(k=>LSET[k]);L.rs=on[Math.random()*on.length|0];
+  if(L.rs==='mc')mcq(id,c);else if(L.rs==='pin')pinq(id,c);else typeq(id,c);
 }
 function reviewDone(){
   const r=L.rv;L.review=null;target=null;typeOff();panel('');lpaint();lstats();$('l3').textContent='This round';
   $('prompt').innerHTML=`Review done: <b>${r.ok}/${r.n}</b>`;
   card(`<h2>Review done</h2><p>${esc(REG[region])} · Learn</p><div class="big"><div><strong>${r.ok}/${r.n}</strong><span>Correct</span></div></div>
   ${r.miss.length?`<p class="missed"><b>Back to learning:</b> ${names(r.miss)}</p>`:''}
-  <div class="acts">${r.miss.length?'<button class="btn" id="lgo">Relearn missed</button>':''}<button class="btn ${r.miss.length?'ghost':''}" id="lrv">Review again</button>${play.some(id=>lvl(id)<3)&&!r.miss.length?'<button class="btn ghost" id="lgo">Keep learning</button>':''}</div>`);
+  <div class="acts">${r.miss.length?'<button class="btn" id="lgo">Relearn missed</button>':''}<button class="btn ${r.miss.length?'ghost':''}" id="lrv">Review again</button>${play.some(id=>!done(id))&&!r.miss.length?'<button class="btn ghost" id="lgo">Keep learning</button>':''}</div>`);
   on('lgo',newRound);on('lrv',reviewStart);
 }
+const STEPS=[['meet','Meet it','See its name and capital before any questions'],['mc','Pick from 4 choices','Name the highlighted place from 4 options'],
+  ['pin','Click it on the map','Find the place on the map yourself'],['type','Type its name','Spell it from memory; close spelling counts']];
+function openLset(){
+  card(`<h2>Learn settings</h2><p>Choose the steps each place goes through. A place counts as learned once it passes every step that is on.</p>
+  <div class="sets">${STEPS.map(([k,t,d])=>`<label class="sw"><input type="checkbox" data-k="${k}"${LSET[k]?' checked':''}><span class="tg" aria-hidden="true"></span><span class="tx"><b>${t}</b><small>${d}</small></span></label>`).join('')}
+  <label class="sz"><span class="tx"><b>Places per round</b><small>How many new places each round teaches</small></span><select id="lsz">${[3,5,7,10,15].map(n=>`<option${n===LSET.size?' selected':''}>${n}</option>`).join('')}</select></label></div>
+  <p class="lerr" id="lerr" role="status"></p>
+  <div class="acts"><button class="btn" id="lok">Done</button></div>`);
+  $('card').querySelectorAll('.sw input').forEach(i=>i.onchange=()=>{
+    const k=i.dataset.k;
+    if(FS.includes(k)&&!i.checked&&!FS.some(x=>x!==k&&LSET[x])){i.checked=true;$('lerr').textContent='Keep at least one question step on: pick, click or type.';return}
+    $('lerr').textContent='';LSET[k]=i.checked;saveL();
+  });
+  $('lsz').onchange=e=>{LSET.size=+e.target.value;saveL()};
+  on('lok',()=>{$('over').classList.remove('on');if(L&&!L.review&&!busy)ask()});
+}
+$('lst').onclick=()=>{if(L)openLset()};
 function resetLearn(){L.lv={};L.seen={};lsave();L.round=0;L.last=null;newRound()}
 $('rv').onclick=()=>{if(L)reviewStart()};
 $('rs').onclick=()=>{const b=$('rs');if(!L)return;
@@ -905,7 +984,7 @@ document.addEventListener('keydown',e=>{
 
 // ---------- mode info popovers ----------
 const HELP={
-  learn:['Learn','Learn a few places at a time, like flashcards. Each one goes through four steps: meet it, pick its name from 4 choices, click it on the map, then type its name. Miss one and it drops back a step. Your progress saves, and Review tests everything you have learned.'],
+  learn:['Learn','Learn a few places at a time, like flashcards. Each one goes through four steps: meet it, pick its name from 4 choices, click it on the map, then type its name. You can turn any step off in Settings. Miss one and it drops back a step. Your progress saves, and Review tests everything you have learned.'],
   pin:['Pin','The game names a place and you click it on the map. You get 3 tries: green means first try, yellow second, orange third, and red means missed. The clock runs until you finish.'],
   type:['Type','A place lights up in purple. Type its name and press Enter. Close spelling counts, but an answer that matches a different place does not. You get 3 tries, or press Skip.'],
   cap:['Capitals','The game gives a capital city and you click the place it belongs to. Territories without their own capital are left out. You get 3 tries for each one.'],
