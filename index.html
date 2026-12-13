@@ -208,16 +208,17 @@ main{position:relative;overflow:hidden;--glow:light-dark(#c3e4f3,#123a51);backgr
 #map path.off{fill:var(--dim);pointer-events:none}
 #map path.dead{fill:var(--dim)}
 #map .p{cursor:pointer}
-#map .p:hover,#map.pinning .p:hover{fill:light-dark(#ffe6a3,#6c8597)}
+#map .p:hover,#map .p.hov,#map.pinning .p:hover,#map.pinning .p.hov{fill:light-dark(#ffe6a3,#6c8597)}
+#map circle.p.hov{fill-opacity:1}
 #map circle{fill:var(--land);fill-opacity:.85;stroke:var(--edge);stroke-width:1px;vector-effect:non-scaling-stroke;cursor:pointer}
 #map circle.hide,#map line.hide{display:none}
 #map line.lead{stroke:var(--ink);stroke-opacity:.6;stroke-width:1.3px;vector-effect:non-scaling-stroke;pointer-events:none}
-#map .r1,#map .r1:hover{fill:var(--t1)}
-#map .r2,#map .r2:hover{fill:var(--t2)}
-#map .r3,#map .r3:hover{fill:var(--t3)}
-#map .rx,#map .rx:hover{fill:var(--bad)}
-#map .tg,#map .tg:hover{fill:var(--hl)}
-#map .lv,#map .lv:hover{fill:light-dark(#cdeee0,#2f6f5c)}
+#map .r1,#map .r1:hover,#map .r1.hov{fill:var(--t1)}
+#map .r2,#map .r2:hover,#map .r2.hov{fill:var(--t2)}
+#map .r3,#map .r3:hover,#map .r3.hov{fill:var(--t3)}
+#map .rx,#map .rx:hover,#map .rx.hov{fill:var(--bad)}
+#map .tg,#map .tg:hover,#map .tg.hov{fill:var(--hl)}
+#map .lv,#map .lv:hover,#map .lv.hov{fill:light-dark(#cdeee0,#2f6f5c)}
 #map .nope{fill:var(--bad)!important}
 #map .blink{animation:blink .45s 5}
 @keyframes blink{50%{fill:var(--hl)}}
@@ -295,7 +296,7 @@ ER|Eritrea|Asmara|af
 SZ|Eswatini|Mbabane|af|Swaziland
 ET|Ethiopia|Addis Ababa|af
 GA|Gabon|Libreville|af
-GM|Gambia|Banjul|af|The Gambia
+GM|The Gambia|Banjul|af|Gambia
 GH|Ghana|Accra|af
 GN|Guinea|Conakry|af
 GW|Guinea-Bissau|Bissau|af|Guinea Bissau
@@ -635,6 +636,12 @@ svg.addEventListener('pointerleave',()=>{if(!ptrs.size&&!tipLock)tip.style.displ
 $('zin').onclick=()=>zoomAt(vw/2,vh/2,1.6);$('zout').onclick=()=>zoomAt(vw/2,vh/2,1/1.6);$('zfit').onclick=fit;
 new ResizeObserver(()=>{if(!cur)return;const ow=vw,oh=vh;size();if(!ow||!oh)return fit();z.x+=(vw-ow)/2;z.y+=(vh-oh)/2;apply()}).observe(main);
 
+// ---------- linked hover: a country and its click dot light up together ----------
+let hovId=null;
+function setHov(id){if(id===hovId)return;(els.get(hovId)||[]).forEach(e=>e.classList.remove('hov'));hovId=id;(els.get(id)||[]).forEach(e=>e.classList.add('hov'))}
+G.addEventListener('pointerover',e=>{const el=e.target.closest('[data-id]');setHov(el&&el.classList.contains('p')?el.dataset.id:null)});
+svg.addEventListener('pointerleave',()=>setHov(null));
+
 // ---------- tooltip ----------
 let tipLock=0;
 function showTip(x,y,html,bad){tip.innerHTML=html;tip.className=bad?'bad':'';tip.style.left=x+'px';tip.style.top=y+'px';tip.style.display='block'}
@@ -668,8 +675,8 @@ function draw(){
   let ln='';const small=[];
   for(const id of play){const m=boxes.get(id),s=Math.sqrt((m[2]-m[0])*(m[3]-m[1]));dims.set(id,s);
     if(s<(cur.kind==='us'?16:7)){small.push(id);const ax=((m[0]+m[2])/2).toFixed(2),ay=((m[1]+m[3])/2).toFixed(2);
-      ln+=`<line class="lead hide" data-for="${id}"/>`;ch+=`<circle data-id="${id}" cx="${ax}" cy="${ay}" r="1"/>`}}
-  G.innerHTML=h+ln+ch;
+      ln+=`<line class="lead hide" data-for="${id}"/>`;ch+=`<circle class="p" data-id="${id}" cx="${ax}" cy="${ay}" r="1"/>`}}
+  hovId=null;G.innerHTML=h+ln+ch;
   G.querySelectorAll('[data-id]').forEach(e=>{const id=e.dataset.id;if(!els.has(id))els.set(id,[]);els.get(id).push(e)});
   bubs=small.map(id=>{const c=G.querySelector(`circle[data-id="${id}"]`);return{id,c,l:G.querySelector(`line[data-for="${id}"]`),ax:+c.getAttribute('cx'),ay:+c.getAttribute('cy'),s:dims.get(id)}});
   fit();placeBubbles();apply();
@@ -774,6 +781,11 @@ const allow=n=>n<=3?0:n<=5?1:n<=8?2:n<=12?3:4;
 let EXACT=false;try{EXACT=localStorage.getItem('pp:exact')==='1'}catch(e){}
 function setExact(v){EXACT=v;try{localStorage.setItem('pp:exact',v?'1':'0')}catch(e){};$('exact').checked=v;const le=document.querySelector('.sw input[data-k=exact]');if(le)le.checked=v}
 const judgeExact=(input,c)=>{const v=key(input).r;return v&&[c.name,...c.al].some(n=>key(n).r===v)?{exact:true}:null};
+function acceptNote(raw,c){
+  if(key(raw).r===key(c.name).r)return; // official name (capitals and accents don't matter)
+  const n=$('note');n.textContent=`Accepted "${raw}", but it's ${c.name}`;n.classList.add('on');
+  clearTimeout(window.__nt);window.__nt=setTimeout(()=>n.classList.remove('on'),2600);
+}
 const check=(input,c,list)=>EXACT?judgeExact(input,c):judge(input,c,list);
 function judge(input,c,list){
   const v=key(input);if(!v.r)return null;
@@ -791,10 +803,7 @@ $('typebox').addEventListener('submit',e=>{
   const raw=$('ans').value.trim();if(!raw)return;const c=cur.ix.byId.get(target);
   const r=check(raw,c,[...cur.ix.byId.values()]);
   if(r){
-    if(norm(raw)!==norm(c.name)&&!c.al.some(a=>norm(a)===norm(raw))){
-      $('note').textContent=`Accepted "${raw}". Spelled: ${c.name}`;$('note').classList.add('on');
-      clearTimeout(window.__nt);window.__nt=setTimeout(()=>$('note').classList.remove('on'),2600);
-    }
+    acceptNote(raw,c);
     return mark(true);
   }
   wrong++;tries++;stats();const a=$('ans');a.classList.remove('shake');void a.offsetWidth;a.classList.add('shake');a.select();
@@ -849,16 +858,41 @@ function show(id){const b=boxes.get(id);if(!b)return;const s=[b[0]*z.k+z.x,b[1]*
   if(!(s[2]>0&&s[0]<vw&&s[3]>0&&s[1]<vh))fit()}
 function learnStart(){
   playing=false;clearInterval(tick);target=null;
-  const key=`pp:learn:${region}:${tiny}`;let d={};try{d=JSON.parse(localStorage.getItem(key)||'{}')}catch(e){}
+  // one progress record per map, whether tiny countries are on or off
+  const key=`pp:learn:${region}`;let d={};
+  try{const s=localStorage.getItem(key);
+    if(s)d=JSON.parse(s);
+    else{ // first time: combine the older separate records for tiny on and tiny off
+      d={lv:{},seen:{}};
+      for(const t of ['true','false']){const o=JSON.parse(localStorage.getItem(`pp:learn:${region}:${t}`)||'{}');
+        for(const id in o.lv||{})d.lv[id]=Math.max(d.lv[id]||0,o.lv[id]);
+        for(const id in o.seen||{})d.seen[id]=1}
+      localStorage.setItem(key,JSON.stringify(d))}
+  }catch(e){}
   L={key,lv:d.lv||{},seen:d.seen||{},batch:[],last:null,round:0,review:null,rs:null,rv:null};
   $('l1').textContent='Learned';$('l2').textContent='Round';$('l3').textContent='This round';
   $('ltools').classList.add('on');lpaint();lstats();newRound();
+}
+// Split N places into rounds of about T (the size picked in Learn settings).
+// Allowed difference grows with T: about 2 for every 7 (so 7 allows 2, 3 or 5 allow 1, 10 allows 3, 15 allows 4).
+// A leftover within that allowance stays as its own round; otherwise it is spread over the others (one fewer round).
+const roundTol=T=>Math.max(1,Math.round(T*2/7));
+function roundPlan(N,T){
+  const M=roundTol(T);
+  if(N<=T)return[N];
+  const r=N%T,full=Math.floor(N/T);
+  if(r===0)return Array(full).fill(T);
+  if(T-r<=M)return[...Array(full).fill(T),r];
+  const split=k=>{const b=Math.floor(N/k),x=N%k;return[...Array(x).fill(b+1),...Array(k-x).fill(b)]};
+  const dev=s=>Math.max(...s.map(v=>Math.abs(v-T)));
+  const fewer=split(full);if(dev(fewer)<=M)return fewer;
+  const more=split(full+1);return dev(more)<dev(fewer)?more:fewer; // rare: spreading would go past the allowance
 }
 function newRound(){
   $('over').classList.remove('on');L.review=null;$('l3').textContent='This round';
   const un=play.filter(id=>!done(id));if(!un.length)return allDone();
   const started=shuffle(un.filter(id=>L.seen[id])),fresh=shuffle(un.filter(id=>!L.seen[id]));
-  L.batch=[...started,...fresh].slice(0,LSET.size);L.round++;$('score').textContent=L.round;ask();
+  L.batch=[...started,...fresh].slice(0,roundPlan(un.length,LSET.size)[0]);L.round++;$('score').textContent=L.round;ask();
 }
 function ask(){
   svg.classList.remove('pinning');busy=false;lpaint();lstats();tip.style.display='none';
@@ -925,7 +959,7 @@ function learnType(skip){
   if(!skip&&!raw)return;
   const ok=!skip&&!!check(raw,c,[...cur.ix.byId.values()]);
   busy=true;result(ok);
-  if(ok){paint(target,'r1');if(norm(raw)!==norm(c.name)&&!c.al.some(a=>norm(a)===norm(raw)))noteShow(`Accepted "${raw}". Spelled: ${c.name}`);setTimeout(ask,700)}
+  if(ok){paint(target,'r1');acceptNote(raw,c);setTimeout(ask,700)}
   else{paint(target,'rx');$('prompt').innerHTML=`It's <b>${esc(c.name)}</b><small>${capLine(c)}</small>`;setTimeout(ask,1900)}
 }
 function roundDone(){
