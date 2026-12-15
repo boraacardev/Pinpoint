@@ -23,7 +23,7 @@ function doGet(e) {
 function doPost(e) {
   let data = {};
   try { data = JSON.parse(e.postData.contents); } catch (err) {}
-  return json_(submitReview(data));
+  return json_(data.action === 'delete' ? deleteReview(data) : submitReview(data));
 }
 
 function json_(obj) {
@@ -103,6 +103,24 @@ function submitReview(d) {
   }
   CacheService.getScriptCache().remove('reviews');
   return { ok: true };
+}
+
+// Lets a person remove their own review (matched by the random Reviewer ID their browser keeps)
+function deleteReview(d) {
+  const id = String((d || {}).id || '').slice(0, 64);
+  if (!id) return { ok: false, error: 'Something went wrong. Refresh the page and try again.' };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  let found = false;
+  try {
+    const sh = sheet_();
+    const vals = sh.getDataRange().getValues();
+    for (let i = vals.length - 1; i >= 1; i--) if (vals[i][5] === id) { sh.deleteRow(i + 1); found = true; }
+  } finally {
+    lock.releaseLock();
+  }
+  CacheService.getScriptCache().remove('reviews');
+  return found ? { ok: true } : { ok: false, error: 'Your review was already removed.' };
 }
 
 // Run this once from the editor to create the Sheet and approve permissions

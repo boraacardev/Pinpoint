@@ -106,6 +106,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .pick label{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;border:2px solid var(--line);font-size:24px;color:var(--line);cursor:pointer;background:var(--paper)}
 .pick label.on{color:var(--t2);border-color:var(--t2)}
 .pick input:focus-visible+label{outline:3px solid var(--acc);outline-offset:2px}
+.rdel{color:var(--bad)!important}
 .rmsg{min-height:20px;margin:0;font-weight:800;font-size:15px}.rmsg.bad{color:var(--bad)}.rmsg.ok{color:var(--t1)}
 .about{max-width:1200px;margin:0 auto;padding:8px 20px 28px}
 .about div{border-top:1px solid var(--line);padding-top:18px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
@@ -1110,7 +1111,7 @@ const gsr=()=>window.google&&google.script&&google.script.run;
 function rapi(fn,arg){return new Promise((res,rej)=>{
   if(gsr()){const r=google.script.run.withSuccessHandler(res).withFailureHandler(rej);return arg===undefined?r[fn]():r[fn](arg)}
   if(!REVIEW_API)return rej(new Error('no ratings service'));
-  (fn==='getReviews'?fetch(REVIEW_API+'?api=reviews'):fetch(REVIEW_API,{method:'POST',body:JSON.stringify(arg)}))
+  (fn==='getReviews'?fetch(REVIEW_API+'?api=reviews'):fetch(REVIEW_API,{method:'POST',body:JSON.stringify(fn==='deleteReview'?{...arg,action:'delete'}:arg)}))
     .then(r=>r.json()).then(res,rej)})}
 const starStr=n=>'★'.repeat(n)+'<i>'+'★'.repeat(5-n)+'</i>';
 let myRid='';try{myRid=localStorage.getItem('pp:rid')||'';if(!myRid){myRid=(crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random().toString(36).slice(2));localStorage.setItem('pp:rid',myRid)}}catch(e){myRid='s-'+Math.random().toString(36).slice(2)}
@@ -1137,12 +1138,22 @@ function openReviewForm(){
     <fieldset class="pick" id="rpick"><legend>Your rating</legend>${[1,2,3,4,5].map(s=>`<input type="radio" name="rs" id="rs${s}" value="${s}"${m.stars===s?' checked':''}><label for="rs${s}" title="${s} star${s>1?'s':''}">★</label>`).join('')}</fieldset>
     <label>Message (optional)<textarea id="rtext" maxlength="300" placeholder="What did you like? What could be better?">${esc(m.message)}</textarea><span class="hint" id="rcount"></span></label>
     <p class="rmsg" id="rmsg" role="status"></p>
-    <div class="acts"><button class="btn" type="submit" id="rsend">${mine?'Update review':'Submit review'}</button><button class="btn ghost" type="button" id="rcancel">Cancel</button></div>
+    <div class="acts"><button class="btn" type="submit" id="rsend">${mine?'Update review':'Submit review'}</button><button class="btn ghost" type="button" id="rcancel">Cancel</button>${mine?'<button class="btn ghost rdel" type="button" id="rdel">Delete review</button>':''}</div>
   </form>`;
   const paintStars=()=>{const v=+(document.querySelector('#rpick input:checked')||{}).value||0;document.querySelectorAll('#rpick label').forEach((l,i)=>l.classList.toggle('on',i<v))};
   const count=()=>{$('rcount').textContent=`${$('rtext').value.length}/300 · Messages show after they're approved.`};
   document.querySelectorAll('#rpick input').forEach(i=>i.onchange=paintStars);paintStars();count();$('rtext').oninput=count;
   $('rcancel').onclick=resetReviewButton;
+  if(mine)$('rdel').onclick=()=>{
+    const b=$('rdel'),msg=$('rmsg');
+    if(!b.dataset.arm){b.dataset.arm=1;b.textContent='Tap again to delete';msg.className='rmsg bad';msg.textContent='This removes your stars and message for good.';setTimeout(()=>{if(b.isConnected){delete b.dataset.arm;b.textContent='Delete review';if(msg.textContent.startsWith('This removes'))msg.textContent=''}},4000);return}
+    b.disabled=true;msg.className='rmsg';msg.textContent='Deleting…';
+    rapi('deleteReview',{id:myRid}).then(r=>{
+      if(!r||!r.ok)throw new Error(r&&r.error||'');
+      mine=null;try{localStorage.removeItem('pp:myreview')}catch(e){}
+      resetReviewButton();const note=document.createElement('p');note.className='rmsg ok';note.textContent='Your review was deleted.';$('rfwrap').appendChild(note);loadRatings();
+    }).catch(err=>{b.disabled=false;delete b.dataset.arm;b.textContent='Delete review';msg.className='rmsg bad';msg.textContent=(err&&err.message)||'Your review could not be deleted. Check your connection and try again.'});
+  };
   $('rform').onsubmit=e=>{
     e.preventDefault();const msg=$('rmsg');msg.className='rmsg';
     let name=$('rname').value.trim().replace(/\s+/g,' ');
