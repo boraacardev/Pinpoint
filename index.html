@@ -1105,7 +1105,7 @@ function setModeUI(m){mode=m;save();$('modes').querySelectorAll('button[data-m]'
 // ---------- ratings ----------
 // Reviews live in a Google Sheet owned by the Apps Script project. Inside the Apps Script page we call it directly;
 // anywhere else (github.io, Vercel) we call the same script's web link.
-const REVIEW_API='';
+const REVIEW_API='https://script.google.com/macros/s/AKfycbzEt-0EtpL4GaQpmEBQPYYWddAD_R6qCn9GbhRCVWZJxZsbBrbcKvME2HAy_cU_xwIbFA/exec';
 const gsr=()=>window.google&&google.script&&google.script.run;
 function rapi(fn,arg){return new Promise((res,rej)=>{
   if(gsr()){const r=google.script.run.withSuccessHandler(res).withFailureHandler(rej);return arg===undefined?r[fn]():r[fn](arg)}
